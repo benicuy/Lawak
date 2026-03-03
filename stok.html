@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stok Akun — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">🎮 Stok Akun Game</div>
+    <div class="topbar-actions">
+      <button class="btn btn-outline btn-sm" onclick="openModal('m-import')">📥 Import CSV</button>
+      <button class="btn btn-primary" onclick="openModal('m-add')">➕ Tambah Akun</button>
+    </div>
+  </div>
+  <div class="content page-in">
+    <div class="stats-row" id="stok-stats"></div>
+    <div class="card mb16">
+      <div class="card-body" style="padding:10px 14px">
+        <div class="fx-g" style="flex-wrap:wrap">
+          <div class="search-inp"><span>🔍</span><input type="text" id="srch" placeholder="Cari akun..." oninput="render()"></div>
+          <select id="fil-tier" onchange="render()" style="background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:7px 11px;color:var(--text);font-family:'Exo 2',sans-serif;outline:none;font-size:13px">
+            <option value="">Semua Tier</option><option value="legendary">Legendary</option><option value="epic">Epic</option><option value="rare">Rare</option><option value="common">Common</option>
+          </select>
+          <select id="fil-game" onchange="render()" style="background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:7px 11px;color:var(--text);font-family:'Exo 2',sans-serif;outline:none;font-size:13px">
+            <option value="">Semua Game</option><option>Mobile Legends</option><option>Free Fire</option><option>PUBG Mobile</option><option>Genshin Impact</option>
+          </select>
+          <select id="fil-status" onchange="render()" style="background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:7px 11px;color:var(--text);font-family:'Exo 2',sans-serif;outline:none;font-size:13px">
+            <option value="">Semua Status</option><option value="tersedia">Tersedia</option><option value="terjual">Terjual</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body-0">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Game</th><th>Username</th><th>Tier</th><th>Detail</th><th>Nilai Est.</th><th>Status</th><th>Tgl Masuk</th><th>Aksi</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div style="padding:10px 14px;border-top:1px solid var(--border)"><span class="text-muted" id="count-lbl">0 akun</span></div>
+    </div>
+  </div>
+</main>
+
+<!-- Modal Tambah -->
+<div class="overlay" id="m-add">
+  <div class="modal">
+    <div class="modal-hd"><span class="modal-title">🎮 Tambah Stok Akun</span><div class="modal-x" onclick="closeModal('m-add')">✕</div></div>
+    <div class="modal-bd">
+      <div class="fgrid">
+        <div class="fg"><label>Game</label><select id="ns-game"><option>Mobile Legends</option><option>Free Fire</option><option>PUBG Mobile</option><option>Genshin Impact</option><option>Honor of Kings</option></select></div>
+        <div class="fg"><label>Tier</label><select id="ns-tier"><option value="legendary">⭐ Legendary</option><option value="epic">💜 Epic</option><option value="rare">💙 Rare</option><option value="common">⬜ Common</option></select></div>
+        <div class="fg"><label>Username</label><input type="text" id="ns-user" placeholder="Username akun game"></div>
+        <div class="fg"><label>Password</label><input type="password" id="ns-pass" placeholder="Password akun"></div>
+        <div class="fg"><label>Email Akun</label><input type="text" id="ns-email" placeholder="Email (opsional)"></div>
+        <div class="fg"><label>Nilai Estimasi (Rp)</label><input type="number" id="ns-nilai" placeholder="150000"></div>
+        <div class="fg full"><label>Detail / Konten Akun</label><textarea id="ns-detail" rows="3" placeholder="Rank: Mythic&#10;Total Skin: 30&#10;Hero: 100+"></textarea></div>
+        <div class="fg full"><label>Catatan Internal</label><input type="text" id="ns-note" placeholder="Catatan untuk admin..."></div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-outline" onclick="closeModal('m-add')">Batal</button>
+      <button class="btn btn-primary" onclick="tambah()">✅ Simpan Akun</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Import -->
+<div class="overlay" id="m-import">
+  <div class="modal modal-sm">
+    <div class="modal-hd"><span class="modal-title">📥 Import Massal (CSV)</span><div class="modal-x" onclick="closeModal('m-import')">✕</div></div>
+    <div class="modal-bd">
+      <div class="info-box">Format: game,tier,username,password,detail,nilai</div>
+      <div class="fg"><label>Paste Data CSV</label><textarea id="csv-data" rows="8" placeholder="Mobile Legends,legendary,ml_user,pass123,Mythic rank,250000&#10;Free Fire,epic,ff_user,pass456,Diamond rank,120000"></textarea></div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-outline" onclick="closeModal('m-import')">Batal</button>
+      <button class="btn btn-primary" onclick="importCSV()">📥 Import</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared.js"></script>
+<script>
+initSidebar('stok');
+function render() {
+  const srch = (document.getElementById('srch').value||'').toLowerCase();
+  const ft = document.getElementById('fil-tier').value;
+  const fg = document.getElementById('fil-game').value;
+  const fs = document.getElementById('fil-status').value;
+  let data = stokData;
+  if (srch) data = data.filter(s => s.user.toLowerCase().includes(srch)||s.game.toLowerCase().includes(srch)||s.id.toLowerCase().includes(srch));
+  if (ft) data = data.filter(s => s.tier===ft);
+  if (fg) data = data.filter(s => s.game===fg);
+  if (fs) data = data.filter(s => s.status===fs);
+  document.getElementById('count-lbl').textContent = data.length + ' akun';
+  document.getElementById('tbody').innerHTML = data.map(s => `
+    <tr>
+      <td style="font-family:'Orbitron',monospace;font-size:11px;color:var(--muted)">${s.id}</td>
+      <td>${s.game}</td>
+      <td style="font-family:'Orbitron',monospace;font-size:12px;color:var(--teal)">${s.user}</td>
+      <td>${tierBadge(s.tier)}</td>
+      <td style="font-size:12px;color:var(--text2);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.detail||'-'}</td>
+      <td style="color:var(--gold)">${fmt(s.nilai||0)}</td>
+      <td>${statusBadge(s.status)}</td>
+      <td style="font-size:11px;color:var(--muted)">${fmtDate(s.tgl)}</td>
+      <td><div class="fx-g">
+        <button class="btn btn-outline btn-xs" onclick="copyAkun('${s.id}')">📋</button>
+        <button class="btn btn-danger btn-xs" onclick="hapus('${s.id}')">🗑</button>
+      </div></td>
+    </tr>`).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:30px">Stok kosong</td></tr>';
+
+  // Stats
+  const av = stokData.filter(s=>s.status==='tersedia');
+  const nilaiTotal = av.reduce((a,s)=>a+(s.nilai||0),0);
+  document.getElementById('stok-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-accent p"></div><div class="stat-icon-wrap" style="background:rgba(255,149,0,.1)">⭐</div><div class="stat-val" style="color:var(--legendary)">${av.filter(s=>s.tier==='legendary').length}</div><div class="stat-label">Legendary</div></div>
+    <div class="stat-card"><div class="stat-accent p"></div><div class="stat-icon-wrap" style="background:rgba(191,77,255,.1)">💜</div><div class="stat-val" style="color:var(--epic)">${av.filter(s=>s.tier==='epic').length}</div><div class="stat-label">Epic</div></div>
+    <div class="stat-card"><div class="stat-accent b"></div><div class="stat-icon-wrap" style="background:rgba(59,158,255,.1)">💙</div><div class="stat-val" style="color:var(--rare)">${av.filter(s=>s.tier==='rare').length}</div><div class="stat-label">Rare</div></div>
+    <div class="stat-card"><div class="stat-accent g"></div><div class="stat-icon-wrap" style="background:rgba(255,193,7,.1)">💰</div><div class="stat-val" style="color:var(--gold);font-size:17px">${fmt(nilaiTotal)}</div><div class="stat-label">Est. Nilai Stok</div></div>`;
+}
+function tambah() {
+  const user = document.getElementById('ns-user').value.trim();
+  if (!user) { showToast('Username wajib!','err'); return; }
+  stokData.unshift({ id:uid('AK'), game:document.getElementById('ns-game').value, user, pass:document.getElementById('ns-pass').value, email:document.getElementById('ns-email').value, tier:document.getElementById('ns-tier').value, detail:document.getElementById('ns-detail').value, nilai:parseInt(document.getElementById('ns-nilai').value)||0, status:'tersedia', tgl:nowDate(), note:document.getElementById('ns-note').value });
+  save.stok(); render(); closeModal('m-add');
+  addLog('stok','Stok Masuk',`${stokData[0].id} ${stokData[0].game} ${stokData[0].tier}`);
+  showToast('🎮 Akun berhasil ditambahkan!','ok');
+}
+function hapus(id) {
+  if (!confirm('Hapus akun ini?')) return;
+  stokData = stokData.filter(s=>s.id!==id); save.stok(); render(); showToast('Akun dihapus','warn');
+}
+function copyAkun(id) {
+  const s = stokData.find(x=>x.id===id); if (!s) return;
+  navigator.clipboard?.writeText(`User: ${s.user}\nPass: ${s.pass}\nDetail: ${s.detail}`);
+  showToast('📋 Info akun disalin!','ok');
+}
+function importCSV() {
+  const csv = document.getElementById('csv-data').value.trim(); if (!csv) return;
+  let count = 0;
+  csv.split('\n').forEach(line => {
+    const [game,tier,user,pass,detail,nilai] = line.split(',').map(x=>x.trim());
+    if (user && tier) { stokData.unshift({id:uid('AK'),game:game||'Unknown',tier:tier||'common',user,pass:pass||'',email:'',detail:detail||'',nilai:parseInt(nilai)||0,status:'tersedia',tgl:nowDate(),note:''}); count++; }
+  });
+  save.stok(); render(); closeModal('m-import'); document.getElementById('csv-data').value='';
+  showToast(`📥 ${count} akun berhasil diimport!`,'ok');
+  addLog('stok','Import Massal',`${count} akun`);
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pesanan — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">📦 Manajemen Pesanan</div>
+    <div class="topbar-actions">
+      <button class="btn btn-outline btn-sm" onclick="exportCSV()">📥 Export CSV</button>
+      <button class="btn btn-primary" onclick="openModal('m-add')">➕ Pesanan Baru</button>
+    </div>
+  </div>
+  <div class="content page-in">
+
+    <!-- Filter bar -->
+    <div class="card">
+      <div class="card-body" style="padding:12px 16px">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <div class="tabs" style="margin-bottom:0" id="status-tabs">
+            <div class="tab on" onclick="setFilter('semua',this)">Semua</div>
+            <div class="tab" onclick="setFilter('pending',this)">⏳ Pending</div>
+            <div class="tab" onclick="setFilter('proses',this)">🔄 Proses</div>
+            <div class="tab" onclick="setFilter('selesai',this)">✅ Selesai</div>
+            <div class="tab" onclick="setFilter('batal',this)">❌ Batal</div>
+          </div>
+          <div class="search-inp" style="flex:1;max-width:260px">
+            <span>🔍</span>
+            <input type="text" id="srch" placeholder="Nama, email, ID..." oninput="render()">
+          </div>
+          <select id="fil-game" onchange="render()" style="background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:7px 11px;color:var(--text);font-family:'Exo 2',sans-serif;outline:none;font-size:13px">
+            <option value="">Semua Game</option>
+            <option>Mobile Legends</option><option>Free Fire</option><option>PUBG Mobile</option><option>Genshin Impact</option>
+          </select>
+          <select id="fil-tier" onchange="render()" style="background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:7px 11px;color:var(--text);font-family:'Exo 2',sans-serif;outline:none;font-size:13px">
+            <option value="">Semua Tier</option>
+            <option value="legendary">Legendary</option><option value="epic">Epic</option><option value="rare">Rare</option><option value="common">Common</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <div class="card-body-0">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Pelanggan</th><th>Email</th><th>Game</th><th>Tier</th><th>Harga</th><th>Bayar</th><th>Tgl</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div style="padding:11px 16px;border-top:1px solid var(--border)" class="fx-b">
+        <span class="text-muted" id="count-label">0 pesanan</span>
+        <div class="fx-g" id="pagination"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Modal Tambah -->
+<div class="overlay" id="m-add">
+  <div class="modal">
+    <div class="modal-hd"><span class="modal-title">➕ Pesanan Baru</span><div class="modal-x" onclick="closeModal('m-add')">✕</div></div>
+    <div class="modal-bd">
+      <div class="fgrid">
+        <div class="fg"><label>Nama Pelanggan</label><input type="text" id="np-nama" placeholder="Nama lengkap"></div>
+        <div class="fg"><label>Email</label><input type="email" id="np-email" placeholder="email@contoh.com"></div>
+        <div class="fg"><label>WhatsApp</label><input type="text" id="np-wa" placeholder="08xx..."></div>
+        <div class="fg"><label>Game</label>
+          <select id="np-game"><option>Mobile Legends</option><option>Free Fire</option><option>PUBG Mobile</option><option>Genshin Impact</option></select>
+        </div>
+        <div class="fg"><label>Mode Tebar</label>
+          <select id="np-mode"><option value="random">🎲 Random Hokian</option><option value="random_high">✨ High Roll</option><option value="legendary">⭐ Legendary</option><option value="epic">💜 Epic</option><option value="rare">💙 Rare</option></select>
+        </div>
+        <div class="fg"><label>Harga (Rp)</label><input type="number" id="np-harga" placeholder="50000"></div>
+        <div class="fg"><label>Metode Bayar</label>
+          <select id="np-bayar"><option>DANA</option><option>OVO</option><option>GoPay</option><option>BCA</option><option>BNI</option><option>Mandiri</option><option>QRIS</option></select>
+        </div>
+        <div class="fg"><label>Status Bayar</label>
+          <select id="np-sbayar"><option value="lunas">✅ Lunas</option><option value="pending">⏳ Pending</option></select>
+        </div>
+        <div class="fg full"><label>Catatan</label><textarea id="np-catatan" rows="2" placeholder="Catatan..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-outline" onclick="closeModal('m-add')">Batal</button>
+      <button class="btn btn-primary" onclick="tambah()">✅ Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Detail -->
+<div class="overlay" id="m-detail">
+  <div class="modal modal-lg">
+    <div class="modal-hd"><span class="modal-title" id="detail-title">Detail Pesanan</span><div class="modal-x" onclick="closeModal('m-detail')">✕</div></div>
+    <div class="modal-bd" id="detail-body"></div>
+    <div class="modal-ft">
+      <button class="btn btn-outline" onclick="closeModal('m-detail')">Tutup</button>
+      <button class="btn btn-teal" id="btn-kirim-detail">✉️ Kirim Hasil</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script>
+initEJS(); initSidebar('pesanan');
+let filter = 'semua', page = 1;
+const PER = 10;
+
+function setFilter(f, el) {
+  filter = f; page = 1;
+  document.querySelectorAll('#status-tabs .tab').forEach(t => t.classList.remove('on'));
+  el.classList.add('on');
+  render();
+}
+
+function render() {
+  const srch = (document.getElementById('srch').value||'').toLowerCase();
+  const fg = document.getElementById('fil-game').value;
+  const ft = document.getElementById('fil-tier').value;
+  let data = pesananData;
+  if (filter !== 'semua') data = data.filter(p => p.status === filter);
+  if (srch) data = data.filter(p => p.nama.toLowerCase().includes(srch) || p.email.toLowerCase().includes(srch) || p.id.toLowerCase().includes(srch));
+  if (fg) data = data.filter(p => p.game === fg);
+  if (ft) data = data.filter(p => p.tier === ft);
+  document.getElementById('count-label').textContent = data.length + ' pesanan';
+  const start = (page-1)*PER;
+  const paged = data.slice(start, start+PER);
+  document.getElementById('tbody').innerHTML = paged.map(p => `
+    <tr>
+      <td style="font-family:'Orbitron',monospace;font-size:11px;color:var(--muted)">${p.id}</td>
+      <td><div class="fx-g">${avatar(p.nama)}<div><div>${p.nama}</div><div style="font-size:11px;color:var(--muted)">${p.wa||''}</div></div></div></td>
+      <td style="font-size:12px;color:var(--text2)">${p.email}</td>
+      <td>${p.game}</td>
+      <td>${tierBadge(p.tier)}</td>
+      <td style="color:var(--gold);font-weight:700">${fmt(p.harga)}</td>
+      <td><span class="badge b-muted">${p.bayar}</span></td>
+      <td style="font-size:11px;color:var(--muted)">${fmtDate(p.tgl)}</td>
+      <td>${statusBadge(p.status)}</td>
+      <td>
+        <div class="fx-g">
+          <button class="btn btn-outline btn-xs" onclick="showDetail('${p.id}')">👁</button>
+          ${p.status==='pending'||p.status==='proses' ? `<button class="btn btn-teal btn-xs" onclick="kirimHasil('${p.id}')">✉️</button>` : ''}
+          <button class="btn btn-danger btn-xs" onclick="hapus('${p.id}')">🗑</button>
+        </div>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:30px">Tidak ada data</td></tr>';
+
+  // Pagination
+  const total = Math.ceil(data.length/PER);
+  let pag = '';
+  for (let i=1; i<=total; i++) pag += `<div class="pg-btn ${i===page?'on':''}" onclick="page=${i};render()">${i}</div>`;
+  document.getElementById('pagination').innerHTML = pag;
+}
+
+function showDetail(id) {
+  const p = pesananData.find(x => x.id===id); if (!p) return;
+  document.getElementById('detail-title').textContent = `📦 ${p.id}`;
+  document.getElementById('detail-body').innerHTML = `
+    <div class="g2 mb16">
+      <div>
+        <div class="text-muted mb8" style="text-transform:uppercase;letter-spacing:1px">Info Pelanggan</div>
+        <div class="fx-g mb12">${avatar(p.nama)}<div><div class="fw7">${p.nama}</div><div style="font-size:12px;color:var(--text2)">${p.email}</div><div style="font-size:12px;color:var(--text2)">WA: ${p.wa}</div></div></div>
+      </div>
+      <div>
+        <div class="text-muted mb8" style="text-transform:uppercase;letter-spacing:1px">Info Pesanan</div>
+        <table style="width:100%">
+          <tr><td style="color:var(--muted);font-size:12px;padding:3px 0">ID</td><td style="font-family:'Orbitron',monospace;font-size:11px">${p.id}</td></tr>
+          <tr><td style="color:var(--muted);font-size:12px;padding:3px 0">Game</td><td>${p.game}</td></tr>
+          <tr><td style="color:var(--muted);font-size:12px;padding:3px 0">Tier</td><td>${tierBadge(p.tier)}</td></tr>
+          <tr><td style="color:var(--muted);font-size:12px;padding:3px 0">Harga</td><td style="color:var(--gold);font-weight:700">${fmt(p.harga)}</td></tr>
+          <tr><td style="color:var(--muted);font-size:12px;padding:3px 0">Bayar</td><td>${p.bayar} — ${statusBadge(p.statusBayar)}</td></tr>
+          <tr><td style="color:var(--muted);font-size:12px;padding:3px 0">Tanggal</td><td>${fmtDate(p.tgl)}</td></tr>
+          <tr><td style="color:var(--muted);font-size:12px;padding:3px 0">Status</td><td>${statusBadge(p.status)}</td></tr>
+        </table>
+      </div>
+    </div>
+    ${p.catatan ? `<div class="info-box">📝 ${p.catatan}</div>` : ''}
+    <div class="text-muted mb8" style="text-transform:uppercase;letter-spacing:1px">Update Status</div>
+    <div class="fx-g" style="flex-wrap:wrap">
+      ${['pending','proses','selesai','batal'].map(s => `<button class="btn btn-outline btn-sm" onclick="updateStatus('${p.id}','${s}')" style="${p.status===s?'border-color:var(--glow);color:#a88aff':''}">${statusBadge(s)}</button>`).join('')}
+    </div>`;
+  document.getElementById('btn-kirim-detail').onclick = () => { kirimHasil(id); closeModal('m-detail'); };
+  openModal('m-detail');
+}
+
+function updateStatus(id, status) {
+  const p = pesananData.find(x => x.id===id);
+  if (p) { p.status = status; save.pesanan(); render(); addLog('pesanan','Update Status',`${p.id} → ${status}`); showToast(`Status diubah ke ${status}`,'ok'); }
+  closeModal('m-detail');
+}
+
+function kirimHasil(id) {
+  const p = pesananData.find(x => x.id===id); if (!p) return;
+  const pool = getAkunPool(p.tier, p.game);
+  const akun = pool[Math.floor(Math.random()*pool.length)];
+  sendEmail({
+    to_email: p.email, to_name: p.nama,
+    subject: `🎮 Pesanan ${p.id} — Akun ${p.game} ${p.tier.toUpperCase()} Siap!`,
+    message: `Halo ${p.nama}!\n\nPesanan ${p.id} sudah selesai diproses! 🎉\n\nGame: ${p.game}\nTier: ${p.tier.toUpperCase()}\n\nDetail akun terlampir. Segera ganti password!\n\n— JasTebar.gg ⚡`,
+    account_detail: `Username: ${akun.user}\nPassword: ${akun.pass}\nDetail: ${akun.detail||'-'}`
+  });
+  updateStatus(id, 'selesai');
+}
+
+function tambah() {
+  const nama = document.getElementById('np-nama').value.trim();
+  const email = document.getElementById('np-email').value.trim();
+  if (!nama||!email) { showToast('Nama & email wajib!','err'); return; }
+  const mode = document.getElementById('np-mode').value;
+  const tier = mode==='random' ? rollTier() : mode==='random_high' ? rollHighTier() : mode;
+  const p = {
+    id: uid('ORD'), nama, email, wa: document.getElementById('np-wa').value,
+    game: document.getElementById('np-game').value, mode, tier,
+    harga: parseInt(document.getElementById('np-harga').value)||50000,
+    bayar: document.getElementById('np-bayar').value,
+    statusBayar: document.getElementById('np-sbayar').value,
+    status: 'pending', catatan: document.getElementById('np-catatan').value, tgl: nowDate()
+  };
+  pesananData.unshift(p); save.pesanan();
+  // add txn
+  if (p.statusBayar==='lunas') { txnData.unshift({id:uid('TXN'),nama,ket:`Pesanan ${p.id}`,metode:p.bayar,jumlah:p.harga,tgl:nowDate(),type:'masuk'}); save.txn(); }
+  render(); closeModal('m-add');
+  addLog('pesanan','Pesanan Baru',`${p.id} dari ${nama}`);
+  showToast(`📦 ${p.id} berhasil ditambahkan!`,'ok');
+  ['np-nama','np-email','np-wa','np-harga','np-catatan'].forEach(i => document.getElementById(i).value='');
+}
+
+function hapus(id) {
+  if (!confirm('Hapus pesanan ini?')) return;
+  pesananData = pesananData.filter(p => p.id!==id); save.pesanan(); render();
+  showToast('Pesanan dihapus','warn');
+}
+
+function exportCSV() {
+  const h = 'ID,Nama,Email,Game,Tier,Harga,Bayar,Status,Tanggal';
+  const r = pesananData.map(p => `${p.id},${p.nama},${p.email},${p.game},${p.tier},${p.harga},${p.bayar},${p.status},${p.tgl}`);
+  downloadCSV('pesanan.csv', [h,...r].join('\n'));
+}
+
+render();
+</script>
+</body>
+</html>

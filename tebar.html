@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tebar Akun — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">🎲 Tebar Akun Game</div>
+    <div class="topbar-actions">
+      <a href="stok.html" class="btn btn-outline btn-sm">🎮 Kelola Stok</a>
+    </div>
+  </div>
+  <div class="content page-in">
+    <div class="g2">
+      <!-- Left: Panel Tebar -->
+      <div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">🎲 Panel Tebar</span></div>
+          <div class="card-body">
+            <div class="fgrid mb12">
+              <div class="fg"><label>Pelanggan</label><select id="tb-pel"><option value="">-- Pilih Pelanggan --</option></select></div>
+              <div class="fg"><label>Game</label>
+                <select id="tb-game"><option>Mobile Legends</option><option>Free Fire</option><option>PUBG Mobile</option><option>Genshin Impact</option><option>Honor of Kings</option></select>
+              </div>
+              <div class="fg"><label>Mode Tebar</label>
+                <select id="tb-mode" onchange="updateDesc()">
+                  <option value="random">🎲 Full Random (Hokian)</option>
+                  <option value="random_high">✨ High Roll (Rare+)</option>
+                  <option value="legendary">⭐ Garansi Legendary</option>
+                  <option value="epic">💜 Garansi Epic</option>
+                  <option value="rare">💙 Garansi Rare</option>
+                  <option value="common">⬜ Common</option>
+                </select>
+              </div>
+              <div class="fg"><label>Jumlah Roll</label>
+                <select id="tb-qty"><option value="1">1x Roll</option><option value="3">3x — ambil terbaik</option><option value="5">5x — ambil terbaik</option></select>
+              </div>
+              <div class="fg full"><label>Catatan</label><input type="text" id="tb-note" placeholder="Catatan untuk pelanggan..."></div>
+            </div>
+            <div id="mode-desc" class="info-box">🎲 Mode Random — hasil tergantung keberuntungan!</div>
+
+            <div class="roll-stage" id="roll-stage">
+              <div id="roll-particles"></div>
+              <div class="roll-label">HASIL TEBAR</div>
+              <div class="roll-result" id="roll-result">— Belum Ditebar —</div>
+              <div class="roll-sub" id="roll-sub"></div>
+              <div class="roll-prog"><div class="roll-bar" id="roll-bar"></div></div>
+            </div>
+
+            <div id="roll-akun-box" style="display:none;margin-top:12px;" class="card">
+              <div class="card-body" style="padding:13px 15px">
+                <div class="text-muted mb8" style="font-size:10px;text-transform:uppercase;letter-spacing:1px">Detail Akun Terpilih</div>
+                <div id="roll-akun-info"></div>
+              </div>
+            </div>
+
+            <div class="fx-g mt16" style="flex-wrap:wrap">
+              <button class="btn btn-gold" onclick="doTebar()" id="btn-tebar" style="flex:1">🎲 TEBAR SEKARANG</button>
+              <button class="btn btn-teal" onclick="kirimHasil()" id="btn-kirim" style="display:none;flex:1">✉️ Kirim ke Email</button>
+            </div>
+            <div class="status-box" id="tebar-status"></div>
+          </div>
+        </div>
+
+        <!-- Probabilitas -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">📊 Probabilitas Aktif</span><a href="pengaturan.html" class="btn btn-outline btn-sm">⚙️ Ubah</a></div>
+          <div class="card-body" id="prob-display"></div>
+        </div>
+      </div>
+
+      <!-- Right: Riwayat -->
+      <div>
+        <div class="card mb16">
+          <div class="card-header">
+            <span class="card-title">📜 Riwayat Tebar Hari Ini</span>
+            <span class="badge b-glow" id="riwayat-count">0 tebar</span>
+          </div>
+          <div class="card-body-0" style="max-height:300px;overflow-y:auto">
+            <table>
+              <thead><tr><th>Pelanggan</th><th>Game</th><th>Tier</th><th>Waktu</th><th></th></tr></thead>
+              <tbody id="tbody-riwayat"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">🍀 Statistik Hoki Hari Ini</span></div>
+          <div class="card-body" id="hoki-stats"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="shared.js"></script>
+<script>
+initEJS(); initSidebar('tebar');
+let lastRoll = null;
+
+// Populate pelanggan
+document.getElementById('tb-pel').innerHTML = '<option value="">-- Pilih Pelanggan --</option>' +
+  pelData.map(p => `<option value="${p.email}">${p.nama} — ${p.email}</option>`).join('');
+
+function updateDesc() {
+  const descs = {
+    random:'🎲 Full Random — hasil bergantung keberuntungan pelanggan!',
+    random_high:'✨ High Roll — probabilitas Rare/Epic/Legendary ditingkatkan!',
+    legendary:'⭐ Garansi Legendary — pelanggan pasti dapat Legendary!',
+    epic:'💜 Garansi Epic — pasti dapat Epic!',
+    rare:'💙 Garansi Rare — pasti dapat Rare!',
+    common:'⬜ Common — akun standar harga terjangkau',
+  };
+  document.getElementById('mode-desc').textContent = descs[document.getElementById('tb-mode').value]||'';
+}
+
+function renderProbDisplay() {
+  const colors = {legendary:'var(--legendary)',epic:'var(--epic)',rare:'var(--rare)',common:'var(--common)'};
+  const icons = {legendary:'⭐',epic:'💜',rare:'💙',common:'⬜'};
+  document.getElementById('prob-display').innerHTML = Object.entries(probs).map(([t,v]) => `
+    <div class="mb12">
+      <div class="fx-b mb8"><span style="color:${colors[t]}">${icons[t]} ${t.toUpperCase()}</span><span style="font-family:'Orbitron',monospace;font-size:12px;color:${colors[t]}">${v}%</span></div>
+      <div style="height:5px;background:var(--border);border-radius:3px;overflow:hidden"><div style="width:${v}%;height:100%;background:${colors[t]};border-radius:3px;box-shadow:0 0 5px ${colors[t]}"></div></div>
+    </div>`).join('');
+}
+
+function renderHoki() {
+  const today = nowDate();
+  const todayR = riwayatTebar.filter(r => r.time.startsWith(today));
+  const tc = {legendary:0,epic:0,rare:0,common:0};
+  todayR.forEach(r => { if(tc[r.tier]!==undefined) tc[r.tier]++; });
+  const colors = {legendary:'var(--legendary)',epic:'var(--epic)',rare:'var(--rare)',common:'var(--common)'};
+  document.getElementById('hoki-stats').innerHTML =
+    `<div style="text-align:center;margin-bottom:12px"><span style="font-family:'Orbitron',monospace;font-size:30px;color:var(--gold)">${todayR.length}</span><div class="text-muted">Roll hari ini</div></div>` +
+    Object.entries(tc).map(([t,c]) => `<div class="fx-b mb8"><span>${tierBadge(t)}</span><span style="font-family:'Orbitron',monospace;font-size:14px;color:${colors[t]}">${c}x</span></div>`).join('');
+  document.getElementById('riwayat-count').textContent = todayR.length + ' tebar';
+}
+
+function renderRiwayat() {
+  document.getElementById('tbody-riwayat').innerHTML = riwayatTebar.slice(0,20).map((r,i) => `
+    <tr>
+      <td style="font-size:12px">${r.emailPel?.split('@')[0]||'-'}</td>
+      <td style="font-size:12px">${r.game}</td>
+      <td>${tierBadge(r.tier)}</td>
+      <td style="font-size:11px;color:var(--muted)">${r.time?.split(' ')[1]||''}</td>
+      <td><button class="btn btn-teal btn-xs" onclick="kirimRiwayat(${i})">✉️</button></td>
+    </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">Belum ada tebar hari ini</td></tr>';
+}
+
+function doTebar() {
+  const emailPel = document.getElementById('tb-pel').value;
+  if (!emailPel) { showToast('Pilih pelanggan dulu!','err'); return; }
+  const mode = document.getElementById('tb-mode').value;
+  const game = document.getElementById('tb-game').value;
+  const qty = parseInt(document.getElementById('tb-qty').value)||1;
+  const btn = document.getElementById('btn-tebar');
+  btn.disabled = true; btn.textContent = '🎲 Rolling...';
+  document.getElementById('btn-kirim').style.display = 'none';
+  document.getElementById('roll-akun-box').style.display = 'none';
+
+  const rEl = document.getElementById('roll-result');
+  const sEl = document.getElementById('roll-sub');
+  const bEl = document.getElementById('roll-bar');
+  rEl.classList.remove('show'); rEl.textContent = '🎲 Rolling...'; rEl.classList.add('show');
+  sEl.textContent = 'Menentukan nasib...';
+  bEl.style.width = '0%'; setTimeout(() => bEl.style.width='100%', 100);
+
+  setTimeout(() => {
+    let tier = mode==='random' ? rollTier() : mode==='random_high' ? rollHighTier() : mode;
+    if (qty > 1) {
+      const order = ['legendary','epic','rare','common'];
+      const rolls = Array(qty).fill(0).map(() => mode==='random'?rollTier():mode==='random_high'?rollHighTier():mode);
+      tier = rolls.sort((a,b) => order.indexOf(a)-order.indexOf(b))[0];
+      sEl.textContent = `${qty}x roll — terbaik: ${tier.toUpperCase()}`;
+    }
+    const pool = getAkunPool(tier, game);
+    const akun = pool[Math.floor(Math.random()*pool.length)];
+    const labels = {legendary:'⭐ LEGENDARY',epic:'💜 EPIC',rare:'💙 RARE',common:'⬜ COMMON'};
+    const tColors = {legendary:'var(--legendary)',epic:'var(--epic)',rare:'var(--rare)',common:'var(--common)'};
+    rEl.style.color = tColors[tier]; rEl.textContent = labels[tier];
+    if (qty === 1) sEl.textContent = `${akun.user} • ${akun.detail?.split(',')[0]||''}`;
+
+    document.getElementById('roll-akun-box').style.display = 'block';
+    document.getElementById('roll-akun-info').innerHTML = `
+      <div class="fgrid" style="gap:8px">
+        <div><div class="text-muted" style="font-size:10px">USERNAME</div><code style="font-size:12px;color:var(--teal);font-family:'Orbitron',monospace">${akun.user}</code></div>
+        <div><div class="text-muted" style="font-size:10px">PASSWORD</div><code style="font-size:12px;color:var(--warn);font-family:'Orbitron',monospace">${akun.pass}</code></div>
+        <div class="full"><div class="text-muted" style="font-size:10px">DETAIL</div><span style="font-size:12px">${akun.detail||'-'}</span></div>
+      </div>`;
+
+    lastRoll = { tier, akun, game, emailPel, note: document.getElementById('tb-note').value };
+    riwayatTebar.unshift({ tier, game, emailPel, akun, time: nowStr() });
+    if (riwayatTebar.length > 100) riwayatTebar.pop();
+    save.riwayat();
+
+    const stokItem = stokData.find(s => s.id===akun.id && s.status==='tersedia');
+    if (stokItem) { stokItem.status = 'terjual'; save.stok(); }
+
+    renderRiwayat(); renderHoki();
+    addLog('tebar','Tebar Akun',`${emailPel.split('@')[0]} → ${tier.toUpperCase()} ${game}`);
+
+    // Particles
+    for (let i=0; i<10; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.style.cssText = `background:${tColors[tier]};left:${40+Math.random()*20}%;top:${40+Math.random()*20}%;--tx:${(Math.random()-.5)*100}px;--ty:${-(20+Math.random()*80)}px;animation-delay:${Math.random()*.3}s`;
+      document.getElementById('roll-particles').appendChild(p);
+      setTimeout(() => p.remove(), 1800);
+    }
+
+    btn.disabled = false; btn.textContent = '🎲 TEBAR SEKARANG';
+    document.getElementById('btn-kirim').style.display = 'inline-flex';
+    showToast(`🎲 Hasil: ${labels[tier]}!`,'ok');
+  }, 2200);
+}
+
+function kirimHasil() {
+  if (!lastRoll) return;
+  const pel = pelData.find(p => p.email===lastRoll.emailPel);
+  sendEmail({
+    to_email: lastRoll.emailPel, to_name: pel?.nama||lastRoll.emailPel.split('@')[0],
+    subject: `🎮 Hasil Tebar Akun ${lastRoll.game} — ${lastRoll.tier.toUpperCase()}!`,
+    message: `Halo ${pel?.nama||''}!\n\nHasil tebar akun game kamu sudah siap! 🎉\n\nGame: ${lastRoll.game}\nTier: ${lastRoll.tier.toUpperCase()}\n${lastRoll.note?'\nCatatan: '+lastRoll.note:''}\n\nDetail akun terlampir. Segera login dan GANTI PASSWORD!\n\n— JasTebar.gg ⚡`,
+    account_detail: `Username: ${lastRoll.akun.user}\nPassword: ${lastRoll.akun.pass}\n${lastRoll.akun.email?'Email: '+lastRoll.akun.email+'\n':''}Game: ${lastRoll.game}\nTier: ${lastRoll.tier.toUpperCase()}\nDetail: ${lastRoll.akun.detail||'-'}`
+  });
+}
+
+function kirimRiwayat(i) {
+  const r = riwayatTebar[i]; if (!r) return;
+  const pel = pelData.find(p => p.email===r.emailPel);
+  sendEmail({
+    to_email: r.emailPel, to_name: pel?.nama||r.emailPel.split('@')[0],
+    subject: `🎮 Akun ${r.game} Kamu Sudah Siap!`,
+    message: `Halo!\n\nBerikut detail akun ${r.game} tier ${r.tier.toUpperCase()} kamu:\n\nSegera login dan ganti password!\n\n— JasTebar.gg ⚡`,
+    account_detail: `Username: ${r.akun.user}\nPassword: ${r.akun.pass}\nDetail: ${r.akun.detail||'-'}`
+  });
+}
+
+renderProbDisplay(); renderRiwayat(); renderHoki();
+</script>
+</body>
+</html>

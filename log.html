@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Log Aktivitas — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">📋 Log Aktivitas</div>
+    <div class="topbar-actions">
+      <select id="log-filter" onchange="render()" style="background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:7px 11px;color:var(--text);font-family:'Exo 2',sans-serif;outline:none;font-size:13px">
+        <option value="">Semua Tipe</option><option value="tebar">Tebar</option><option value="email">Email</option><option value="pesanan">Pesanan</option><option value="stok">Stok</option><option value="system">System</option>
+      </select>
+      <button class="btn btn-danger btn-sm" onclick="clearLog()">🗑 Hapus Log</button>
+    </div>
+  </div>
+  <div class="content page-in">
+    <div class="card">
+      <div class="card-body-0">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Waktu</th><th>Tipe</th><th>Aksi</th><th>Detail</th><th>User</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="shared.js"></script>
+<script>
+initSidebar('log');
+function render() {
+  const f = document.getElementById('log-filter').value;
+  const data = f ? activityLog.filter(l=>l.type===f) : activityLog;
+  const tC = {tebar:'var(--legendary)',email:'var(--blue)',pesanan:'var(--teal)',stok:'var(--epic)',system:'var(--muted)'};
+  document.getElementById('tbody').innerHTML = data.slice(0,100).map(l => `
+    <tr>
+      <td style="font-size:11px;color:var(--muted);white-space:nowrap">${l.time}</td>
+      <td><span class="badge" style="background:rgba(0,0,0,.3);color:${tC[l.type]||'var(--muted)'};border-color:${tC[l.type]||'var(--muted)'}">${l.type}</span></td>
+      <td class="fw7">${l.aksi}</td>
+      <td style="font-size:12px;color:var(--text2)">${l.detail}</td>
+      <td style="font-size:12px;color:var(--muted)">${l.user}</td>
+    </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:30px">Log kosong</td></tr>';
+}
+function clearLog() { if(confirm('Hapus semua log?')){ activityLog=[]; save.log(); render(); showToast('Log dihapus','warn'); } }
+render();
+</script>
+</body>
+</html>

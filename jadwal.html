@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jadwal — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">📅 Jadwal Tebar</div>
+    <div class="topbar-actions"><button class="btn btn-primary" onclick="openModal('m-add')">➕ Buat Jadwal</button></div>
+  </div>
+  <div class="content page-in">
+    <div id="jadwal-list"></div>
+  </div>
+</main>
+<div class="overlay" id="m-add">
+  <div class="modal">
+    <div class="modal-hd"><span class="modal-title">📅 Buat Jadwal Tebar</span><div class="modal-x" onclick="closeModal('m-add')">✕</div></div>
+    <div class="modal-bd">
+      <div class="fgrid">
+        <div class="fg"><label>Game</label><select id="nj-game"><option>Mobile Legends</option><option>Free Fire</option><option>PUBG Mobile</option><option>Genshin Impact</option><option>Semua Game</option></select></div>
+        <div class="fg"><label>Tanggal & Waktu</label><input type="datetime-local" id="nj-waktu"></div>
+        <div class="fg"><label>Jumlah Slot</label><input type="number" id="nj-slot" placeholder="20" min="1"></div>
+        <div class="fg"><label>Harga/Slot (Rp)</label><input type="number" id="nj-harga" placeholder="50000"></div>
+        <div class="fg full"><label>Keterangan</label><input type="text" id="nj-ket" placeholder="Info tambahan..."></div>
+        <div class="fg full"><label>Auto-blast email ke pelanggan?</label>
+          <select id="nj-blast"><option value="0">❌ Tidak</option><option value="1">✅ Ya, blast sekarang</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-outline" onclick="closeModal('m-add')">Batal</button>
+      <button class="btn btn-primary" onclick="tambah()">✅ Simpan Jadwal</button>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="shared.js"></script>
+<script>
+initEJS(); initSidebar('jadwal');
+function render() {
+  const cont = document.getElementById('jadwal-list');
+  if (!jadwalData.length) { cont.innerHTML='<div class="card"><div class="card-body" style="text-align:center;color:var(--muted);padding:50px;font-size:15px">📅 Belum ada jadwal tebar.<br>Klik "Buat Jadwal" untuk menambahkan.</div></div>'; return; }
+  cont.innerHTML = jadwalData.map(j => `
+    <div class="card">
+      <div class="card-body">
+        <div class="fx-b" style="flex-wrap:wrap;gap:12px">
+          <div class="fx-g">
+            <div style="width:50px;height:50px;border-radius:12px;background:linear-gradient(135deg,rgba(108,47,255,.2),rgba(255,45,120,.15));display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0">🎮</div>
+            <div>
+              <div style="font-size:16px;font-weight:700">${j.game}</div>
+              <div style="color:var(--warn);font-size:13px">📅 ${fmtDate(j.waktu.split('T')[0])} pukul ${j.waktu.split('T')[1]||'--:--'}</div>
+            </div>
+          </div>
+          <div class="fx-g" style="flex-wrap:wrap">
+            <span class="badge b-glow">🎰 ${j.slot} Slot</span>
+            <span class="badge b-warn">${fmt(j.harga)}/slot</span>
+            <span class="badge b-legendary">Est. ${fmt(j.slot*j.harga)}</span>
+          </div>
+        </div>
+        ${j.ket?`<div style="margin-top:10px;font-size:13px;color:var(--text2)">📝 ${j.ket}</div>`:''}
+        <div class="fx-g mt12">
+          <button class="btn btn-primary btn-sm" onclick="blast('${j.id}')">📢 Blast Email Pelanggan</button>
+          <button class="btn btn-outline btn-sm" onclick="copy('${j.id}')">📋 Salin Info</button>
+          <button class="btn btn-danger btn-sm" onclick="hapus('${j.id}')">🗑 Hapus</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+function tambah() {
+  const waktu = document.getElementById('nj-waktu').value;
+  if (!waktu) { showToast('Pilih waktu!','err'); return; }
+  const j = {id:uid('JDW'),game:document.getElementById('nj-game').value,waktu,slot:parseInt(document.getElementById('nj-slot').value)||10,harga:parseInt(document.getElementById('nj-harga').value)||50000,ket:document.getElementById('nj-ket').value};
+  jadwalData.push(j); save.jadwal();
+  if (document.getElementById('nj-blast').value==='1') blast(j.id);
+  render(); closeModal('m-add');
+  addLog('system','Jadwal Dibuat',`${j.game} ${j.waktu}`);
+  showToast(`📅 Jadwal ${j.game} berhasil dibuat!`,'ok');
+}
+function hapus(id) { if(!confirm('Hapus jadwal?')) return; jadwalData=jadwalData.filter(j=>j.id!==id); save.jadwal(); render(); showToast('Jadwal dihapus','warn'); }
+function blast(id) {
+  const j = jadwalData.find(x=>x.id===id); if(!j||!pelData.length) { showToast('Tidak ada pelanggan','warn'); return; }
+  pelData.forEach((p,i) => setTimeout(() => sendEmail({
+    to_email:p.email,to_name:p.nama,
+    subject:`📅 Jadwal Tebar ${j.game} — ${fmtDate(j.waktu.split('T')[0])}!`,
+    message:`Halo ${p.nama}!\n\nJadwal tebar terbaru:\n\n🎮 ${j.game}\n📅 ${fmtDate(j.waktu.split('T')[0])} pukul ${j.waktu.split('T')[1]||''}\n🎰 ${j.slot} slot — ${fmt(j.harga)}/slot\n${j.ket?'📝 '+j.ket:''}\n\nBuruan booking slot!\n— JasTebar.gg ⚡`,
+    account_detail:''
+  },i===0),i*1500));
+  showToast(`📢 Blast ke ${pelData.length} pelanggan...`,'info');
+  addLog('email','Blast Jadwal',`${j.game} ke ${pelData.length} pelanggan`);
+}
+function copy(id) {
+  const j = jadwalData.find(x=>x.id===id); if(!j) return;
+  navigator.clipboard?.writeText(`🎮 JADWAL TEBAR ${j.game.toUpperCase()}\n📅 ${fmtDate(j.waktu.split('T')[0])} pukul ${j.waktu.split('T')[1]||''}\n🎰 ${j.slot} slot | ${fmt(j.harga)}/slot\n${j.ket?'📝 '+j.ket:''}`);
+  showToast('📋 Info jadwal disalin!','ok');
+}
+render();
+</script>
+</body>
+</html>

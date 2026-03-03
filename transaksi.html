@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transaksi — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">💳 Transaksi</div>
+    <div class="topbar-actions">
+      <button class="btn btn-outline btn-sm" onclick="exportCSV()">📥 Export CSV</button>
+      <button class="btn btn-primary" onclick="openModal('m-add')">➕ Tambah Transaksi</button>
+    </div>
+  </div>
+  <div class="content page-in">
+    <div class="stats-row" id="txn-stats"></div>
+    <div class="tabs" id="txn-tabs">
+      <div class="tab on" onclick="setFilter('semua',this)">Semua</div>
+      <div class="tab" onclick="setFilter('masuk',this)">💚 Masuk</div>
+      <div class="tab" onclick="setFilter('refund',this)">🔴 Refund</div>
+    </div>
+    <div class="card">
+      <div class="card-body-0">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Pelanggan</th><th>Keterangan</th><th>Metode</th><th>Jumlah</th><th>Tanggal</th><th>Tipe</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="overlay" id="m-add">
+  <div class="modal modal-sm">
+    <div class="modal-hd"><span class="modal-title">➕ Tambah Transaksi</span><div class="modal-x" onclick="closeModal('m-add')">✕</div></div>
+    <div class="modal-bd">
+      <div class="fgrid">
+        <div class="fg"><label>Nama Pelanggan</label><input type="text" id="nt-nama" placeholder="Nama"></div>
+        <div class="fg"><label>Metode Bayar</label><select id="nt-metode"><option>DANA</option><option>OVO</option><option>GoPay</option><option>BCA</option><option>QRIS</option></select></div>
+        <div class="fg full"><label>Keterangan</label><input type="text" id="nt-ket" placeholder="Keterangan transaksi..."></div>
+        <div class="fg"><label>Jumlah (Rp)</label><input type="number" id="nt-jml" placeholder="50000"></div>
+        <div class="fg"><label>Tipe</label><select id="nt-type"><option value="masuk">💚 Masuk</option><option value="refund">🔴 Refund</option></select></div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-outline" onclick="closeModal('m-add')">Batal</button>
+      <button class="btn btn-primary" onclick="tambah()">✅ Simpan</button>
+    </div>
+  </div>
+</div>
+<script src="shared.js"></script>
+<script>
+initSidebar('transaksi');
+let filter = 'semua';
+function setFilter(f,el) { filter=f; document.querySelectorAll('#txn-tabs .tab').forEach(t=>t.classList.remove('on')); el.classList.add('on'); render(); }
+function render() {
+  const data = filter==='semua' ? txnData : txnData.filter(t=>t.type===filter);
+  const masuk = txnData.filter(t=>t.type==='masuk').reduce((a,t)=>a+t.jumlah,0);
+  const refund = txnData.filter(t=>t.type==='refund').reduce((a,t)=>a+t.jumlah,0);
+  document.getElementById('txn-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-accent g"></div><div class="stat-icon-wrap" style="background:rgba(255,193,7,.1)">💰</div><div class="stat-val" style="color:var(--gold);font-size:17px">${fmt(masuk)}</div><div class="stat-label">Total Masuk</div></div>
+    <div class="stat-card"><div class="stat-accent r"></div><div class="stat-icon-wrap" style="background:rgba(255,45,120,.1)">🔴</div><div class="stat-val" style="color:var(--danger);font-size:17px">${fmt(refund)}</div><div class="stat-label">Total Refund</div></div>
+    <div class="stat-card"><div class="stat-accent t"></div><div class="stat-icon-wrap" style="background:rgba(0,229,180,.1)">💳</div><div class="stat-val" style="color:var(--teal)">${txnData.length}</div><div class="stat-label">Total Transaksi</div></div>
+    <div class="stat-card"><div class="stat-accent p"></div><div class="stat-icon-wrap" style="background:rgba(108,47,255,.1)">📊</div><div class="stat-val" style="color:#a88aff;font-size:17px">${fmt(masuk-refund)}</div><div class="stat-label">Net Pendapatan</div></div>`;
+  document.getElementById('tbody').innerHTML = data.map(t => `
+    <tr>
+      <td style="font-family:'Orbitron',monospace;font-size:11px;color:var(--muted)">${t.id}</td>
+      <td><div class="fx-g">${avatar(t.nama)}<span>${t.nama}</span></div></td>
+      <td style="font-size:12px;color:var(--text2)">${t.ket}</td>
+      <td><span class="badge b-muted">${t.metode}</span></td>
+      <td style="color:${t.type==='masuk'?'var(--teal)':'var(--danger)'};font-weight:700">${t.type==='masuk'?'+':'-'}${fmt(t.jumlah)}</td>
+      <td style="font-size:11px;color:var(--muted)">${fmtDate(t.tgl)}</td>
+      <td>${statusBadge(t.type)}</td>
+    </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">Tidak ada transaksi</td></tr>';
+}
+function tambah() {
+  const nama = document.getElementById('nt-nama').value.trim();
+  if (!nama) { showToast('Nama wajib!','err'); return; }
+  txnData.unshift({id:uid('TXN'),nama,ket:document.getElementById('nt-ket').value,metode:document.getElementById('nt-metode').value,jumlah:parseInt(document.getElementById('nt-jml').value)||0,tgl:nowDate(),type:document.getElementById('nt-type').value});
+  save.txn(); render(); closeModal('m-add'); showToast('💳 Transaksi ditambahkan!','ok');
+}
+function exportCSV() { downloadCSV('transaksi.csv','ID,Nama,Keterangan,Metode,Jumlah,Tanggal,Tipe\n'+txnData.map(t=>`${t.id},${t.nama},${t.ket},${t.metode},${t.jumlah},${t.tgl},${t.type}`).join('\n')); }
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script>
+<script>renderSidebar();</script>
+
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">🏠 Dashboard</div>
+    <div class="topbar-actions">
+      <a class="tb-icon-btn" href="email.html" title="Email">✉️</a>
+      <a class="btn btn-gold" href="tebar.html">⚡ Tebar Sekarang</a>
+    </div>
+  </div>
+
+  <div class="content page-in">
+
+    <!-- Stats -->
+    <div class="stats-row" id="stats-row"></div>
+
+    <div class="g2">
+      <!-- Chart -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">📈 Tebar 7 Hari Terakhir</span>
+          <span class="badge b-glow" id="chart-total-badge">0 tebar</span>
+        </div>
+        <div class="card-body">
+          <div id="main-chart" style="display:flex;align-items:flex-end;gap:8px;height:100px;"></div>
+          <div class="fx-b mt8">
+            <span class="text-muted">Total: <strong style="color:var(--text)" id="chart-total">0</strong></span>
+            <span class="text-muted">Avg/hari: <strong style="color:var(--teal)" id="chart-avg">0</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Pesanan -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">📦 Pesanan Terbaru</span>
+          <a href="pesanan.html" class="btn btn-outline btn-sm">Semua →</a>
+        </div>
+        <div class="card-body-0">
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Pelanggan</th><th>Tier</th><th>Status</th><th></th></tr></thead>
+              <tbody id="tbody-dash-pesanan"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="g3">
+      <!-- Tier dist -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">🏆 Distribusi Tier Stok</span></div>
+        <div class="card-body" id="tier-dist"></div>
+      </div>
+      <!-- Top Games -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">🎮 Game Terpopuler</span></div>
+        <div class="card-body" id="top-games"></div>
+      </div>
+      <!-- Activity Feed -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">⚡ Aktivitas Terkini</span><a href="log.html" class="btn btn-outline btn-sm">Log →</a></div>
+        <div class="card-body" style="padding:0 16px" id="activity-feed"></div>
+      </div>
+    </div>
+
+    <!-- Jadwal -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📅 Jadwal Tebar Mendatang</span>
+        <a href="jadwal.html" class="btn btn-outline btn-sm">Kelola →</a>
+      </div>
+      <div class="card-body-0">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Game</th><th>Waktu</th><th>Slot</th><th>Harga/Slot</th><th>Keterangan</th></tr></thead>
+            <tbody id="tbody-dash-jadwal"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script src="shared.js"></script>
+<script>
+initEJS();
+initSidebar('index');
+
+function render() {
+  // Stats
+  const total = pesananData.length;
+  const pending = pesananData.filter(p => p.status === 'pending').length;
+  const pendapatan = txnData.reduce((a,t) => a + (t.type === 'masuk' ? t.jumlah : 0), 0);
+  const stokAda = stokData.filter(s => s.status === 'tersedia').length;
+
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card"><div class="stat-accent p"></div>
+      <div class="stat-icon-wrap" style="background:rgba(108,47,255,.12)">📦</div>
+      <div class="stat-val" style="color:#a88aff">${total}</div>
+      <div class="stat-label">Total Pesanan</div>
+      <div class="stat-sub ${pending>0?'dn':'up'}">${pending} pending</div>
+    </div>
+    <div class="stat-card"><div class="stat-accent g"></div>
+      <div class="stat-icon-wrap" style="background:rgba(255,193,7,.1)">💰</div>
+      <div class="stat-val" style="color:var(--gold);font-size:18px">${fmt(pendapatan)}</div>
+      <div class="stat-label">Total Pendapatan</div>
+      <div class="stat-sub up">▲ All Time</div>
+    </div>
+    <div class="stat-card"><div class="stat-accent t"></div>
+      <div class="stat-icon-wrap" style="background:rgba(0,229,180,.1)">🎮</div>
+      <div class="stat-val" style="color:var(--teal)">${stokAda}</div>
+      <div class="stat-label">Stok Tersedia</div>
+      <div class="stat-sub ${stokAda<10?'dn':'up'}">${stokAda<10?'⚠️ Hampir habis':'Cukup'}</div>
+    </div>
+    <div class="stat-card"><div class="stat-accent r"></div>
+      <div class="stat-icon-wrap" style="background:rgba(255,45,120,.1)">👥</div>
+      <div class="stat-val" style="color:#ff7eb6">${pelData.length}</div>
+      <div class="stat-label">Total Pelanggan</div>
+      <div class="stat-sub up">▲ Aktif</div>
+    </div>`;
+
+  // Chart
+  const days = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+  const vals = [8,14,6,19,11,23,17];
+  const max = Math.max(...vals);
+  const total7 = vals.reduce((a,b) => a+b, 0);
+  document.getElementById('main-chart').innerHTML = days.map((d,i) => `
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px">
+      <div style="width:100%;height:${(vals[i]/max)*90}px;border-radius:4px 4px 0 0;background:linear-gradient(180deg,rgba(108,47,255,.8),rgba(108,47,255,.2));transition:height .8s;position:relative" title="${vals[i]} tebar"></div>
+      <span style="font-size:10px;color:var(--muted)">${d}</span>
+    </div>`).join('');
+  document.getElementById('chart-total').textContent = total7;
+  document.getElementById('chart-avg').textContent = Math.round(total7/7);
+  document.getElementById('chart-total-badge').textContent = total7+' tebar';
+
+  // Pesanan terbaru
+  document.getElementById('tbody-dash-pesanan').innerHTML = pesananData.slice(0,5).map(p => `
+    <tr>
+      <td><div class="fx-g">${avatar(p.nama)}<span>${p.nama}</span></div></td>
+      <td>${tierBadge(p.tier)}</td>
+      <td>${statusBadge(p.status)}</td>
+      <td><a href="pesanan.html" class="btn btn-outline btn-xs">→</a></td>
+    </tr>`).join('');
+
+  // Tier dist
+  const tc = {legendary:0,epic:0,rare:0,common:0};
+  stokData.forEach(s => { if(tc[s.tier]!==undefined) tc[s.tier]++; });
+  const colors = {legendary:'var(--legendary)',epic:'var(--epic)',rare:'var(--rare)',common:'var(--common)'};
+  const icons2 = {legendary:'⭐',epic:'💜',rare:'💙',common:'⬜'};
+  document.getElementById('tier-dist').innerHTML = Object.entries(tc).map(([t,c]) => {
+    const pct = stokData.length ? Math.round(c/stokData.length*100) : 0;
+    return `<div class="mb12">
+      <div class="fx-b mb8"><span style="color:${colors[t]}">${icons2[t]} ${t.toUpperCase()}</span><span style="font-family:'Orbitron',monospace;font-size:12px;color:${colors[t]}">${c}</span></div>
+      <div style="height:5px;background:var(--border);border-radius:3px"><div style="width:${pct}%;height:100%;background:${colors[t]};border-radius:3px;transition:width .8s"></div></div>
+    </div>`;
+  }).join('');
+
+  // Top games
+  const gc = {};
+  pesananData.forEach(p => gc[p.game] = (gc[p.game]||0)+1);
+  const gmax = Math.max(...Object.values(gc),1);
+  document.getElementById('top-games').innerHTML = Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([g,c]) => `
+    <div class="mb12">
+      <div class="fx-b mb8"><span style="font-size:12px">${g}</span><span style="color:var(--gold);font-size:12px">${c}x</span></div>
+      <div style="height:5px;background:var(--border);border-radius:3px"><div style="width:${Math.round(c/gmax*100)}%;height:100%;background:linear-gradient(90deg,var(--glow),var(--glow2));border-radius:3px;transition:width .8s"></div></div>
+    </div>`).join('') || '<span class="text-muted">Belum ada data</span>';
+
+  // Activity
+  document.getElementById('activity-feed').innerHTML = activityLog.slice(0,5).map(a => {
+    const dc = {tebar:'var(--legendary)',email:'var(--blue)',pesanan:'var(--teal)',stok:'var(--epic)',system:'var(--muted)'};
+    return `<div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid rgba(28,28,58,.5)">
+      <div style="width:9px;height:9px;border-radius:50%;background:${dc[a.type]||'var(--muted)'};flex-shrink:0;margin-top:5px"></div>
+      <div><div style="font-size:13px">${a.aksi} — <span style="color:var(--text2)">${a.detail}</span></div><div style="font-size:11px;color:var(--muted)">${a.time}</div></div>
+    </div>`;
+  }).join('');
+
+  // Jadwal
+  document.getElementById('tbody-dash-jadwal').innerHTML = jadwalData.slice(0,3).map(j => `
+    <tr>
+      <td>${j.game}</td>
+      <td style="color:var(--warn)">${fmtDate(j.waktu.split('T')[0])} ${j.waktu.split('T')[1]||''}</td>
+      <td><span class="badge b-glow">${j.slot} slot</span></td>
+      <td style="color:var(--gold)">${fmt(j.harga)}</td>
+      <td style="font-size:12px;color:var(--text2)">${j.ket||'-'}</td>
+    </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">Belum ada jadwal</td></tr>';
+}
+
+render();
+</script>
+</body>
+</html>

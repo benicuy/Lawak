@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Promo & Voucher — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">🎁 Promo & Voucher</div>
+    <div class="topbar-actions">
+      <button class="btn btn-outline btn-sm" onclick="openModal('m-voucher')">🎫 Buat Voucher</button>
+      <button class="btn btn-primary" onclick="openModal('m-promo')">🎉 Buat Promo</button>
+    </div>
+  </div>
+  <div class="content page-in">
+    <div class="g2">
+      <div class="card">
+        <div class="card-header"><span class="card-title">🎉 Promo Aktif</span></div>
+        <div class="card-body-0">
+          <table><thead><tr><th>Nama</th><th>Diskon</th><th>Valid Hingga</th><th>Dipakai</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="tbody-promo"></tbody></table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">🎫 Kode Voucher</span></div>
+        <div class="card-body-0">
+          <table><thead><tr><th>Kode</th><th>Diskon</th><th>Limit</th><th>Dipakai</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="tbody-voucher"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="overlay" id="m-promo">
+  <div class="modal modal-sm">
+    <div class="modal-hd"><span class="modal-title">🎉 Buat Promo</span><div class="modal-x" onclick="closeModal('m-promo')">✕</div></div>
+    <div class="modal-bd">
+      <div class="fgrid">
+        <div class="fg full"><label>Nama Promo</label><input type="text" id="np-nama" placeholder="Harbolnas, Ramadan, dll"></div>
+        <div class="fg"><label>Diskon (%)</label><input type="number" id="np-disc" placeholder="20" min="1" max="100"></div>
+        <div class="fg"><label>Berlaku Hingga</label><input type="date" id="np-exp"></div>
+        <div class="fg full"><label>Deskripsi</label><textarea id="np-desc" rows="2" placeholder="Deskripsi..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-ft"><button class="btn btn-outline" onclick="closeModal('m-promo')">Batal</button><button class="btn btn-primary" onclick="tambahPromo()">✅ Buat</button></div>
+  </div>
+</div>
+<div class="overlay" id="m-voucher">
+  <div class="modal modal-sm">
+    <div class="modal-hd"><span class="modal-title">🎫 Buat Voucher</span><div class="modal-x" onclick="closeModal('m-voucher')">✕</div></div>
+    <div class="modal-bd">
+      <div class="fgrid">
+        <div class="fg"><label>Kode Voucher</label><input type="text" id="nv-kode" placeholder="HOKI2025"></div>
+        <div class="fg"><label>Diskon (%)</label><input type="number" id="nv-disc" placeholder="15"></div>
+        <div class="fg"><label>Limit Pemakaian</label><input type="number" id="nv-limit" placeholder="100"></div>
+        <div class="fg"><label>Berlaku Hingga</label><input type="date" id="nv-exp"></div>
+      </div>
+    </div>
+    <div class="modal-ft"><button class="btn btn-outline" onclick="closeModal('m-voucher')">Batal</button><button class="btn btn-primary" onclick="tambahVoucher()">✅ Buat</button></div>
+  </div>
+</div>
+<script src="shared.js"></script>
+<script>
+initSidebar('promo');
+let promoData = LS.get('promo') || [{id:'PRO-001',nama:'Promo Maret',disc:20,exp:'2025-03-31',desc:'Diskon 20%',dipakai:15,aktif:true}];
+let voucherData = LS.get('voucher') || [{id:'VOU-001',kode:'HOKI25',disc:25,limit:50,dipakai:12,exp:'2025-03-31',aktif:true},{id:'VOU-002',kode:'NEWBIE10',disc:10,limit:100,dipakai:44,exp:'2025-04-30',aktif:true}];
+
+function render() {
+  document.getElementById('tbody-promo').innerHTML = promoData.map(p => `
+    <tr>
+      <td class="fw7">${p.nama}</td>
+      <td style="color:var(--teal)">${p.disc}%</td>
+      <td style="font-size:11px;color:var(--muted)">${fmtDate(p.exp)}</td>
+      <td>${p.dipakai}x</td>
+      <td>${p.aktif?'<span class="badge b-success">Aktif</span>':'<span class="badge b-muted">Nonaktif</span>'}</td>
+      <td><div class="fx-g">
+        <button class="btn btn-outline btn-xs" onclick="togglePromo('${p.id}')">${p.aktif?'⏸':'▶'}</button>
+        <button class="btn btn-danger btn-xs" onclick="hapusPromo('${p.id}')">🗑</button>
+      </div></td>
+    </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px">Belum ada promo</td></tr>';
+  document.getElementById('tbody-voucher').innerHTML = voucherData.map(v => `
+    <tr>
+      <td><code style="font-family:'Orbitron',monospace;font-size:12px;color:var(--teal)">${v.kode}</code></td>
+      <td style="color:var(--teal)">${v.disc}%</td>
+      <td>${v.limit}</td>
+      <td>${v.dipakai}</td>
+      <td>${v.aktif?'<span class="badge b-success">Aktif</span>':'<span class="badge b-muted">Nonaktif</span>'}</td>
+      <td><div class="fx-g">
+        <button class="btn btn-outline btn-xs" onclick="copyVoucher('${v.kode}')">📋</button>
+        <button class="btn btn-danger btn-xs" onclick="hapusVoucher('${v.id}')">🗑</button>
+      </div></td>
+    </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px">Belum ada voucher</td></tr>';
+}
+function tambahPromo() { const nama=document.getElementById('np-nama').value.trim(); if(!nama){showToast('Nama wajib!','err');return;} promoData.push({id:uid('PRO'),nama,disc:parseInt(document.getElementById('np-disc').value)||10,exp:document.getElementById('np-exp').value,desc:document.getElementById('np-desc').value,dipakai:0,aktif:true}); LS.set('promo',promoData); render(); closeModal('m-promo'); showToast('🎉 Promo dibuat!','ok'); }
+function tambahVoucher() { const kode=document.getElementById('nv-kode').value.trim().toUpperCase(); if(!kode){showToast('Kode wajib!','err');return;} voucherData.push({id:uid('VOU'),kode,disc:parseInt(document.getElementById('nv-disc').value)||10,limit:parseInt(document.getElementById('nv-limit').value)||50,dipakai:0,exp:document.getElementById('nv-exp').value,aktif:true}); LS.set('voucher',voucherData); render(); closeModal('m-voucher'); showToast('🎫 Voucher dibuat!','ok'); }
+function togglePromo(id) { const p=promoData.find(x=>x.id===id); if(p){p.aktif=!p.aktif; LS.set('promo',promoData); render();} }
+function hapusPromo(id) { promoData=promoData.filter(x=>x.id!==id); LS.set('promo',promoData); render(); showToast('Promo dihapus','warn'); }
+function hapusVoucher(id) { voucherData=voucherData.filter(x=>x.id!==id); LS.set('voucher',voucherData); render(); showToast('Voucher dihapus','warn'); }
+function copyVoucher(kode) { navigator.clipboard?.writeText(kode); showToast(`📋 Kode ${kode} disalin!`,'ok'); }
+render();
+</script>
+</body>
+</html>

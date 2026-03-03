@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pelanggan — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">👥 Data Pelanggan</div>
+    <div class="topbar-actions">
+      <button class="btn btn-outline btn-sm" onclick="blast()">📢 Blast Email Semua</button>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV()">📥 Export CSV</button>
+      <button class="btn btn-primary" onclick="openModal('m-add')">➕ Tambah Pelanggan</button>
+    </div>
+  </div>
+  <div class="content page-in">
+    <div class="stats-row" id="pel-stats"></div>
+    <div class="card mb16">
+      <div class="card-body" style="padding:10px 14px">
+        <div class="fx-g" style="flex-wrap:wrap">
+          <div class="search-inp"><span>🔍</span><input type="text" id="srch" placeholder="Cari nama, email..." oninput="render()"></div>
+          <select id="fil-status" onchange="render()" style="background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:7px 11px;color:var(--text);font-family:'Exo 2',sans-serif;outline:none;font-size:13px">
+            <option value="">Semua Status</option><option value="aktif">Aktif</option><option value="vip">VIP</option><option value="nonaktif">Nonaktif</option>
+          </select>
+          <select id="fil-sort" onchange="render()" style="background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:7px 11px;color:var(--text);font-family:'Exo 2',sans-serif;outline:none;font-size:13px">
+            <option value="spend">Urutkan: Spend</option><option value="orders">Urutkan: Order</option><option value="nama">Urutkan: Nama</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body-0">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Nama</th><th>Email</th><th>WhatsApp</th><th>Game Fav</th><th>Total Order</th><th>Total Spend</th><th>Sumber</th><th>Status</th><th>Bergabung</th><th>Aksi</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="overlay" id="m-add">
+  <div class="modal">
+    <div class="modal-hd"><span class="modal-title">👤 Tambah Pelanggan</span><div class="modal-x" onclick="closeModal('m-add')">✕</div></div>
+    <div class="modal-bd">
+      <div class="fgrid">
+        <div class="fg"><label>Nama Lengkap</label><input type="text" id="np-nama" placeholder="Nama"></div>
+        <div class="fg"><label>Email</label><input type="email" id="np-email" placeholder="email@contoh.com"></div>
+        <div class="fg"><label>WhatsApp</label><input type="text" id="np-wa" placeholder="08xx"></div>
+        <div class="fg"><label>Game Favorit</label><select id="np-game"><option>Mobile Legends</option><option>Free Fire</option><option>PUBG Mobile</option><option>Genshin Impact</option></select></div>
+        <div class="fg"><label>Sumber</label><select id="np-src"><option>Organik</option><option>Referral</option><option>Instagram</option><option>TikTok</option><option>WhatsApp</option></select></div>
+        <div class="fg"><label>Status</label><select id="np-status"><option value="aktif">✅ Aktif</option><option value="vip">👑 VIP</option><option value="nonaktif">⛔ Nonaktif</option></select></div>
+        <div class="fg full"><label>Catatan</label><textarea id="np-note" rows="2" placeholder="Catatan..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-outline" onclick="closeModal('m-add')">Batal</button>
+      <button class="btn btn-primary" onclick="tambah()">✅ Simpan</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="shared.js"></script>
+<script>
+initEJS(); initSidebar('pelanggan');
+function render() {
+  const srch = (document.getElementById('srch').value||'').toLowerCase();
+  const fs = document.getElementById('fil-status').value;
+  const sort = document.getElementById('fil-sort').value;
+  let data = [...pelData];
+  if (srch) data = data.filter(p => p.nama.toLowerCase().includes(srch)||p.email.toLowerCase().includes(srch));
+  if (fs) data = data.filter(p => p.status===fs);
+  data.sort((a,b) => sort==='nama' ? a.nama.localeCompare(b.nama) : sort==='orders' ? b.orders-a.orders : b.spend-a.spend);
+  const total = pelData.length, vip = pelData.filter(p=>p.status==='vip').length;
+  const totalSpend = pelData.reduce((a,p)=>a+p.spend,0);
+  document.getElementById('pel-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-accent p"></div><div class="stat-icon-wrap" style="background:rgba(108,47,255,.12)">👥</div><div class="stat-val" style="color:#a88aff">${total}</div><div class="stat-label">Total Pelanggan</div></div>
+    <div class="stat-card"><div class="stat-accent g"></div><div class="stat-icon-wrap" style="background:rgba(255,149,0,.1)">👑</div><div class="stat-val" style="color:var(--legendary)">${vip}</div><div class="stat-label">Pelanggan VIP</div></div>
+    <div class="stat-card"><div class="stat-accent t"></div><div class="stat-icon-wrap" style="background:rgba(255,193,7,.1)">💰</div><div class="stat-val" style="color:var(--gold);font-size:17px">${fmt(totalSpend)}</div><div class="stat-label">Total Revenue</div></div>
+    <div class="stat-card"><div class="stat-accent r"></div><div class="stat-icon-wrap" style="background:rgba(0,229,180,.1)">✅</div><div class="stat-val" style="color:var(--teal)">${pelData.filter(p=>p.status==='aktif').length}</div><div class="stat-label">Pelanggan Aktif</div></div>`;
+  document.getElementById('tbody').innerHTML = data.map((p,i) => `
+    <tr>
+      <td><div class="fx-g">${avatar(p.nama,p.status==='vip'?'rgba(255,149,0,.2)':'rgba(108,47,255,.2)',p.status==='vip'?'var(--legendary)':'#a88aff')}<div><div class="fw7">${p.nama}</div></div></div></td>
+      <td style="font-size:12px;color:var(--text2)">${p.email}</td>
+      <td style="font-size:12px">${p.wa||'-'}</td>
+      <td>${p.game}</td>
+      <td style="color:var(--gold);font-weight:700">${p.orders}x</td>
+      <td style="color:var(--teal);font-weight:700">${fmt(p.spend)}</td>
+      <td style="font-size:11px;color:var(--muted)">${p.src||'-'}</td>
+      <td>${statusBadge(p.status)}</td>
+      <td style="font-size:11px;color:var(--muted)">${fmtDate(p.bergabung)}</td>
+      <td><div class="fx-g">
+        <a href="email.html?to=${encodeURIComponent(p.email)}&nama=${encodeURIComponent(p.nama)}" class="btn btn-teal btn-xs">✉️</a>
+        <button class="btn btn-danger btn-xs" onclick="hapus(${pelData.indexOf(p)})">🗑</button>
+      </div></td>
+    </tr>`).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:30px">Belum ada pelanggan</td></tr>';
+}
+function tambah() {
+  const nama = document.getElementById('np-nama').value.trim();
+  const email = document.getElementById('np-email').value.trim();
+  if (!nama||!email) { showToast('Nama & email wajib!','err'); return; }
+  if (pelData.find(p=>p.email===email)) { showToast('Email sudah terdaftar!','warn'); return; }
+  pelData.push({nama,email,wa:document.getElementById('np-wa').value,game:document.getElementById('np-game').value,orders:0,spend:0,status:document.getElementById('np-status').value,src:document.getElementById('np-src').value,bergabung:nowDate(),note:document.getElementById('np-note').value});
+  save.pelanggan(); render(); closeModal('m-add');
+  addLog('pesanan','Pelanggan Baru',nama);
+  showToast(`👤 ${nama} ditambahkan!`,'ok');
+}
+function hapus(i) { if(!confirm('Hapus pelanggan?')) return; pelData.splice(i,1); save.pelanggan(); render(); showToast('Pelanggan dihapus','warn'); }
+function blast() {
+  if (!pelData.length) { showToast('Belum ada pelanggan','warn'); return; }
+  if (!confirm(`Blast email ke ${pelData.length} pelanggan?`)) return;
+  blastEmailAll('⚡ Info Terbaru JasTebar.gg!', 'Halo [nama]!\n\nAda info terbaru dari JasTebar.gg! 🎮\nCek jadwal tebar & promo terbaru ya!\n\n— JasTebar.gg ⚡');
+}
+function exportCSV() {
+  const h = 'Nama,Email,WA,Game,Orders,Spend,Status,Bergabung';
+  downloadCSV('pelanggan.csv', [h,...pelData.map(p=>`${p.nama},${p.email},${p.wa},${p.game},${p.orders},${p.spend},${p.status},${p.bergabung}`)].join('\n'));
+}
+render();
+</script>
+</body>
+</html>

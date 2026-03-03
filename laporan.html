@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laporan — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">📊 Laporan & Statistik</div>
+    <div class="topbar-actions">
+      <button class="btn btn-outline btn-sm" onclick="exportAll()">📥 Export JSON</button>
+    </div>
+  </div>
+  <div class="content page-in">
+    <div class="stats-row" id="lap-stats"></div>
+    <div class="g2 mb16" style="margin-top:0">
+      <div class="card">
+        <div class="card-header"><span class="card-title">📈 Pendapatan per Bulan</span></div>
+        <div class="card-body"><div id="lap-chart" style="display:flex;align-items:flex-end;gap:8px;height:110px;"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">🥇 Top 5 Pelanggan</span></div>
+        <div class="card-body-0">
+          <table><thead><tr><th>#</th><th>Nama</th><th>Total Spend</th><th>Order</th></tr></thead><tbody id="tbody-top"></tbody></table>
+        </div>
+      </div>
+    </div>
+    <div class="g3">
+      <div class="card">
+        <div class="card-header"><span class="card-title">🎮 Performa Game</span></div>
+        <div class="card-body" id="lap-games"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">🏆 Tier Terjual</span></div>
+        <div class="card-body" id="lap-tier"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">📈 Konversi & Retensi</span></div>
+        <div class="card-body" id="lap-konv"></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="shared.js"></script>
+<script>
+initSidebar('laporan');
+const pendapatan = txnData.filter(t=>t.type==='masuk').reduce((a,t)=>a+t.jumlah,0);
+const total = pesananData.length, selesai = pesananData.filter(p=>p.status==='selesai').length;
+
+document.getElementById('lap-stats').innerHTML = `
+  <div class="stat-card"><div class="stat-accent g"></div><div class="stat-icon-wrap" style="background:rgba(255,193,7,.1)">💰</div><div class="stat-val" style="color:var(--gold);font-size:18px">${fmt(pendapatan)}</div><div class="stat-label">Total Pendapatan</div></div>
+  <div class="stat-card"><div class="stat-accent p"></div><div class="stat-icon-wrap" style="background:rgba(108,47,255,.1)">📦</div><div class="stat-val" style="color:#a88aff">${total}</div><div class="stat-label">Total Order</div></div>
+  <div class="stat-card"><div class="stat-accent t"></div><div class="stat-icon-wrap" style="background:rgba(0,229,180,.1)">✅</div><div class="stat-val" style="color:var(--teal)">${total?Math.round(selesai/total*100):0}%</div><div class="stat-label">Tingkat Selesai</div></div>
+  <div class="stat-card"><div class="stat-accent r"></div><div class="stat-icon-wrap" style="background:rgba(255,45,120,.1)">👥</div><div class="stat-val" style="color:#ff7eb6">${pelData.length}</div><div class="stat-label">Total Pelanggan</div></div>`;
+
+// Chart
+const months = ['Okt','Nov','Des','Jan','Feb','Mar'];
+const vals = [1200000,1800000,2200000,2800000,3000000,pendapatan];
+const max = Math.max(...vals,1);
+document.getElementById('lap-chart').innerHTML = months.map((m,i) => `
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px">
+    <div style="width:100%;height:${(vals[i]/max)*100}px;border-radius:4px 4px 0 0;background:linear-gradient(180deg,var(--gold),rgba(255,193,7,.2));position:relative" title="${fmt(vals[i])}"></div>
+    <span style="font-size:10px;color:var(--muted)">${m}</span>
+  </div>`).join('');
+
+// Top pelanggan
+const tops = [...pelData].sort((a,b)=>b.spend-a.spend).slice(0,5);
+const medals = ['🥇','🥈','🥉','4️⃣','5️⃣'];
+document.getElementById('tbody-top').innerHTML = tops.map((p,i) => `
+  <tr>
+    <td style="font-size:18px;text-align:center">${medals[i]||i+1}</td>
+    <td><div class="fx-g">${avatar(p.nama)}<span>${p.nama}</span></div></td>
+    <td style="color:var(--gold);font-weight:700">${fmt(p.spend)}</td>
+    <td>${p.orders}x</td>
+  </tr>`).join('');
+
+// Game
+const gc = {}; pesananData.forEach(p => gc[p.game]=(gc[p.game]||{count:0,rev:0}), gc[p.game] && (gc[p.game].count++, gc[p.game].rev+=p.harga));
+pesananData.forEach(p => { if(!gc[p.game]) gc[p.game]={count:0,rev:0}; gc[p.game].count++; gc[p.game].rev+=p.harga; });
+const gmax = Math.max(...Object.values(gc).map(v=>v.rev),1);
+document.getElementById('lap-games').innerHTML = Object.entries(gc).sort((a,b)=>b[1].rev-a[1].rev).map(([g,v]) => `
+  <div class="mb12">
+    <div class="fx-b mb8"><span style="font-size:12px">${g}</span><span style="color:var(--gold);font-size:12px">${fmt(v.rev)}</span></div>
+    <div style="height:5px;background:var(--border);border-radius:3px"><div style="width:${Math.round(v.rev/gmax*100)}%;height:100%;background:linear-gradient(90deg,var(--glow),var(--glow2));border-radius:3px"></div></div>
+  </div>`).join('') || '<span class="text-muted">Belum ada data</span>';
+
+// Tier
+const tc={legendary:0,epic:0,rare:0,common:0}; pesananData.forEach(p=>{ if(tc[p.tier]!==undefined) tc[p.tier]++; });
+const totT = pesananData.length||1;
+const tC = {legendary:'var(--legendary)',epic:'var(--epic)',rare:'var(--rare)',common:'var(--common)'};
+document.getElementById('lap-tier').innerHTML = Object.entries(tc).map(([t,c]) => `
+  <div class="mb12">
+    <div class="fx-b mb8"><span>${tierBadge(t)}</span><span style="color:${tC[t]}">${c}x (${Math.round(c/totT*100)}%)</span></div>
+    <div style="height:5px;background:var(--border);border-radius:3px"><div style="width:${Math.round(c/totT*100)}%;height:100%;background:${tC[t]};border-radius:3px"></div></div>
+  </div>`).join('');
+
+// Konversi
+const konv = total?Math.round(selesai/total*100):0;
+const rete = pelData.length?Math.round(pelData.filter(p=>p.orders>1).length/pelData.length*100):0;
+document.getElementById('lap-konv').innerHTML = `
+  <div class="mb16"><div class="fx-b mb8"><span>Konversi Pesanan</span><span style="color:var(--teal)">${konv}%</span></div><div style="height:6px;background:var(--border);border-radius:3px"><div style="width:${konv}%;height:100%;background:var(--teal);border-radius:3px"></div></div></div>
+  <div class="mb16"><div class="fx-b mb8"><span>Retensi Pelanggan</span><span style="color:var(--epic)">${rete}%</span></div><div style="height:6px;background:var(--border);border-radius:3px"><div style="width:${rete}%;height:100%;background:var(--epic);border-radius:3px"></div></div></div>
+  <div><div class="fx-b mb8"><span>Rating Kepuasan</span><span style="color:var(--gold)">4.8 ⭐</span></div><div style="height:6px;background:var(--border);border-radius:3px"><div style="width:96%;height:100%;background:var(--gold);border-radius:3px"></div></div></div>`;
+
+function exportAll() {
+  const d = JSON.stringify({pesanan:pesananData,stok:stokData,pelanggan:pelData,transaksi:txnData},null,2);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([d],{type:'application/json'}));
+  a.download='jastebar-backup.json'; a.click();
+  showToast('📥 Backup berhasil!','ok');
+}
+</script>
+</body>
+</html>

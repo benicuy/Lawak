@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pengaturan — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">⚙️ Pengaturan</div>
+  </div>
+  <div class="content page-in">
+    <div class="g2">
+      <!-- EmailJS -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">📧 Konfigurasi EmailJS</span></div>
+        <div class="card-body">
+          <div class="info-box">🔑 Daftar gratis di <strong>emailjs.com</strong> → Email Services → buat Template → salin ID ke sini.</div>
+          <div class="fgrid">
+            <div class="fg full"><label>Public Key</label><input type="text" id="cfg-pk" placeholder="user_xxxxxxxxxx"></div>
+            <div class="fg"><label>Service ID</label><input type="text" id="cfg-sid" placeholder="service_xxxxxxx"></div>
+            <div class="fg"><label>Template ID</label><input type="text" id="cfg-tid" placeholder="template_xxxxxxx"></div>
+            <div class="fg"><label>Nama Pengirim</label><input type="text" id="cfg-sname" value="JasTebar.gg"></div>
+            <div class="fg"><label>Email Admin (Test)</label><input type="email" id="cfg-semail" placeholder="admin@email.com"></div>
+          </div>
+          <div class="fx-g mt16">
+            <button class="btn btn-primary" onclick="simpanCfg()">💾 Simpan</button>
+            <button class="btn btn-outline" onclick="testMail()">🧪 Test Email</button>
+          </div>
+          <div class="info-box mt16" style="margin-bottom:0">
+            <div><strong>Template Variables (wajib ada di template EmailJS):</strong><br>
+            <code style="font-size:11px;color:var(--teal)">{{to_email}} {{to_name}} {{from_name}} {{reply_to}} {{subject}} {{message}} {{account_detail}}</code></div>
+          </div>
+        </div>
+      </div>
+      <!-- Probabilitas -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">🎲 Probabilitas Tebar Hokian</span></div>
+        <div class="card-body">
+          <div id="prob-sliders"></div>
+          <div class="warn-box mt16">⚠️ Total: <strong id="prob-total">100%</strong> (harus = 100%)</div>
+          <button class="btn btn-primary mt8" onclick="simpanProb()" style="width:100%">💾 Simpan Probabilitas</button>
+        </div>
+      </div>
+      <!-- Pengaturan Umum -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">⚙️ Pengaturan Umum</span></div>
+        <div class="card-body">
+          <div class="fgrid">
+            <div class="fg full"><label>Nama Brand</label><input type="text" id="cfg-brand" value="JasTebar.gg"></div>
+            <div class="fg full"><label>Tagline</label><input type="text" id="cfg-tagline" value="Tebar Akun Game Terpercaya & Hokian"></div>
+            <div class="fg"><label>Harga Min (Rp)</label><input type="number" value="25000"></div>
+            <div class="fg"><label>Harga Max (Rp)</label><input type="number" value="500000"></div>
+            <div class="fg full"><label>WhatsApp CS</label><input type="text" placeholder="6281234567890"></div>
+          </div>
+          <button class="btn btn-primary mt16" onclick="showToast('✅ Pengaturan disimpan!','ok')">💾 Simpan</button>
+        </div>
+      </div>
+      <!-- Backup -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">💾 Backup & Reset Data</span></div>
+        <div class="card-body">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <button class="btn btn-outline" onclick="exportAll()">📥 Export Semua Data (JSON)</button>
+            <button class="btn btn-outline" onclick="exportPes()">📦 Export Pesanan (CSV)</button>
+            <button class="btn btn-outline" onclick="exportPel()">👥 Export Pelanggan (CSV)</button>
+            <div class="sep"></div>
+            <div class="warn-box" style="margin-bottom:0">⚠️ Reset data bersifat permanen dan tidak bisa dikembalikan!</div>
+            <button class="btn btn-danger" onclick="resetAll()">🗑 Reset Semua Data</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="shared.js"></script>
+<script>
+initEJS(); initSidebar('pengaturan');
+
+// Load config
+document.getElementById('cfg-pk').value = cfg.pk||'';
+document.getElementById('cfg-sid').value = cfg.sid||'';
+document.getElementById('cfg-tid').value = cfg.tid||'';
+document.getElementById('cfg-sname').value = cfg.sname||'JasTebar.gg';
+document.getElementById('cfg-semail').value = cfg.semail||'';
+
+function simpanCfg() {
+  cfg = { pk:document.getElementById('cfg-pk').value.trim(), sid:document.getElementById('cfg-sid').value.trim(), tid:document.getElementById('cfg-tid').value.trim(), sname:document.getElementById('cfg-sname').value, semail:document.getElementById('cfg-semail').value };
+  LS.set('cfg',cfg); initEJS();
+  showToast('✅ Konfigurasi EmailJS disimpan!','ok');
+  addLog('system','Simpan Config','EmailJS diupdate');
+}
+
+async function testMail() {
+  const email = document.getElementById('cfg-semail').value;
+  if (!email) { showToast('Isi email admin!','warn'); return; }
+  const pk = document.getElementById('cfg-pk').value, sid = document.getElementById('cfg-sid').value, tid = document.getElementById('cfg-tid').value;
+  if (!pk||!sid||!tid) { showToast('Isi semua field config dulu!','err'); return; }
+  showToast('⏳ Mengirim test email...','info');
+  try {
+    emailjs.init(pk);
+    await emailjs.send(sid, tid, {to_email:email,to_name:'Admin Test',from_name:'JasTebar PRO Test',reply_to:email,subject:'🧪 Test Email JasTebar PRO',message:'Halo Admin!\n\nIni test email dari JasTebar PRO. Konfigurasi BERHASIL! ✅\n\n— JasTebar.gg',account_detail:''});
+    showToast('✅ Test email berhasil! Cek inbox.','ok');
+  } catch(e) { showToast('❌ Test gagal: '+(e?.text||e?.message),'err'); }
+}
+
+// Prob sliders
+const pColors = {legendary:'var(--legendary)',epic:'var(--epic)',rare:'var(--rare)',common:'var(--common)'};
+const pIcons = {legendary:'⭐',epic:'💜',rare:'💙',common:'⬜'};
+document.getElementById('prob-sliders').innerHTML = Object.entries(probs).map(([t,v]) => `
+  <div class="mb16">
+    <div class="fx-b mb8"><label style="color:${pColors[t]}">${pIcons[t]} ${t.toUpperCase()}</label><span style="font-family:'Orbitron',monospace;font-size:12px;color:${pColors[t]}" id="pv-${t}">${v}%</span></div>
+    <input type="range" min="0" max="60" value="${v}" style="width:100%;accent-color:${pColors[t]}" oninput="updProb('${t}',this.value)">
+  </div>`).join('');
+updateTotal();
+
+function updProb(t,v) { probs[t]=parseInt(v); document.getElementById('pv-'+t).textContent=v+'%'; updateTotal(); }
+function updateTotal() {
+  const tot = Object.values(probs).reduce((a,b)=>a+b,0);
+  const el = document.getElementById('prob-total'); if (!el) return;
+  el.textContent = tot+'%'; el.style.color = tot===100?'var(--teal)':tot>100?'var(--danger)':'var(--warn)';
+}
+function simpanProb() { LS.set('probs',probs); showToast('✅ Probabilitas disimpan!','ok'); addLog('system','Update Prob',JSON.stringify(probs)); }
+
+function exportAll() {
+  const d = JSON.stringify({pesanan:pesananData,stok:stokData,pelanggan:pelData,transaksi:txnData,jadwal:jadwalData},null,2);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([d],{type:'application/json'})); a.download='jastebar-backup.json'; a.click();
+  showToast('📥 Backup berhasil!','ok');
+}
+function exportPes() { downloadCSV('pesanan.csv','ID,Nama,Email,Game,Tier,Harga,Status\n'+pesananData.map(p=>`${p.id},${p.nama},${p.email},${p.game},${p.tier},${p.harga},${p.status}`).join('\n')); }
+function exportPel() { downloadCSV('pelanggan.csv','Nama,Email,WA,Game,Orders,Spend\n'+pelData.map(p=>`${p.nama},${p.email},${p.wa},${p.game},${p.orders},${p.spend}`).join('\n')); }
+function resetAll() { if(confirm('HAPUS SEMUA DATA? Tidak bisa dikembalikan!')){ ['pesanan','stok','pelanggan','txn','jadwal','actlog','riwayat','emailhist','promo','voucher'].forEach(k=>localStorage.removeItem(k)); location.reload(); } }
+</script>
+</body>
+</html>

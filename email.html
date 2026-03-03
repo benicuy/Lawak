@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kirim Email — JasTebar PRO</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="sidebar.js"></script><script>renderSidebar();</script>
+<main class="main">
+  <div class="topbar">
+    <button class="btn btn-outline btn-xs" id="sb-toggle" style="display:none">☰</button>
+    <div class="topbar-title">✉️ Kirim Email</div>
+  </div>
+  <div class="content page-in">
+    <div class="g2">
+      <div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">✉️ Compose Email</span></div>
+          <div class="card-body">
+            <div class="info-box">💡 Setup EmailJS di <a href="pengaturan.html" style="color:var(--gold)">Pengaturan</a> sebelum kirim email.</div>
+            <div class="fgrid">
+              <div class="fg full"><label>Tipe Pengiriman</label>
+                <select id="em-tipe" onchange="toggleUI()">
+                  <option value="single">👤 Satu Pelanggan</option>
+                  <option value="bulk">📢 Blast Semua</option>
+                  <option value="custom">📧 Email Manual</option>
+                </select>
+              </div>
+              <div class="fg full" id="ui-single"><label>Pilih Pelanggan</label><select id="em-pel"><option value="">-- Pilih --</option></select></div>
+              <div class="fg full" id="ui-custom" style="display:none"><label>Alamat Email</label><input type="email" id="em-addr" placeholder="email@contoh.com"></div>
+              <div class="fg full"><label>Template</label>
+                <select id="em-tpl" onchange="applyTpl()">
+                  <option value="">— Tulis Sendiri —</option>
+                  <option value="hasil">📨 Hasil Tebar Akun</option>
+                  <option value="welcome">👋 Selamat Datang</option>
+                  <option value="pesanan_ok">✅ Pesanan Berhasil</option>
+                  <option value="promo">🎉 Promo Spesial</option>
+                  <option value="reminder">⏰ Reminder Jadwal</option>
+                  <option value="review">⭐ Minta Review</option>
+                </select>
+              </div>
+              <div class="fg full"><label>Subjek Email</label><input type="text" id="em-subj" placeholder="Subjek email..."></div>
+              <div class="fg"><label>Nama Penerima</label><input type="text" id="em-nama" placeholder="Nama pelanggan"></div>
+              <div class="fg"><label>Reply-To</label><input type="email" id="em-reply" placeholder="admin@jastebar.gg"></div>
+              <div class="fg full"><label>Isi Pesan</label><textarea id="em-body" rows="8" placeholder="Tulis pesan... Gunakan [nama] untuk nama otomatis"></textarea></div>
+              <div class="fg full"><label>Detail Akun (jika ada)</label><textarea id="em-akun" rows="3" placeholder="Username: ...\nPassword: ...\nGame: ...\nTier: ..."></textarea></div>
+            </div>
+            <div class="fx-g mt16" style="flex-wrap:wrap">
+              <button class="btn btn-primary" onclick="kirim()" id="btn-send-email" style="flex:1">✉️ Kirim Email</button>
+              <button class="btn btn-outline" onclick="preview()">👁 Preview</button>
+              <button class="btn btn-outline" onclick="resetForm()">🗑 Reset</button>
+            </div>
+            <div class="status-box" id="em-status"></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card mb16">
+          <div class="card-header"><span class="card-title">👁 Preview Email</span></div>
+          <div class="card-body">
+            <div id="preview-box" style="background:var(--surf);border:1px solid var(--border);border-radius:9px;padding:16px;font-size:13px;line-height:1.7;min-height:120px">
+              <em style="color:var(--muted)">Klik Preview untuk melihat hasil email...</em>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">📋 Riwayat Email</span><button class="btn btn-outline btn-xs" onclick="clearHist()">🗑</button></div>
+          <div class="card-body-0" style="max-height:280px;overflow-y:auto">
+            <table>
+              <thead><tr><th>Kepada</th><th>Subjek</th><th>Waktu</th><th>Status</th></tr></thead>
+              <tbody id="tbody-hist"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="shared.js"></script>
+<script>
+initEJS(); initSidebar('email');
+
+// Populate pelanggan
+document.getElementById('em-pel').innerHTML = '<option value="">-- Pilih --</option>' + pelData.map(p=>`<option value="${p.email}">${p.nama} — ${p.email}</option>`).join('');
+
+// Pre-fill from URL params
+const params = new URLSearchParams(location.search);
+if (params.get('to')) {
+  document.getElementById('em-tipe').value = 'custom';
+  toggleUI();
+  document.getElementById('em-addr').value = params.get('to');
+  document.getElementById('em-nama').value = params.get('nama')||'';
+}
+
+function toggleUI() {
+  const t = document.getElementById('em-tipe').value;
+  document.getElementById('ui-single').style.display = t==='single' ? 'flex' : 'none';
+  document.getElementById('ui-custom').style.display = t==='custom' ? 'flex' : 'none';
+}
+
+const tpls = {
+  hasil: {s:'🎮 Hasil Tebar Akun Game Kamu Sudah Siap! ⚡', b:'Halo [nama]!\n\nHasil tebar akun game kamu sudah siap! 🎉\n\nDetail akun terlampir di bawah.\n\nPENTING: Segera login dan GANTI PASSWORD setelah terima email ini!\n\n— JasTebar.gg ⚡'},
+  welcome: {s:'👋 Selamat Datang di JasTebar.gg!', b:'Halo [nama]!\n\nSelamat datang di JasTebar.gg — Jasa Tebar Akun Game Terpercaya! 🎮\n\nLayanan kami:\n✅ Tebar akun game random (hokian)\n✅ Tier: Common, Rare, Epic, Legendary\n✅ Game: Mobile Legends, Free Fire, PUBG, Genshin\n\nTerima kasih sudah bergabung!\n— JasTebar.gg ⚡'},
+  pesanan_ok: {s:'✅ Pesanan Kamu Berhasil Diterima!', b:'Halo [nama]!\n\nPesanan kamu sudah kami terima dan sedang diproses 📦\n\nDetail akun akan segera dikirim (maks. 1x24 jam).\n\nTerima kasih! 🙏\n— JasTebar.gg ⚡'},
+  promo: {s:'🎉 Promo Spesial JasTebar.gg!', b:'Halo [nama]!\n\nAda promo spesial buat kamu! 🎊\n\n🔥 Diskon 20% untuk semua tier!\n⭐ Bonus roll extra pembelian 2+ slot!\n\nBuruan order sebelum kehabisan!\n— JasTebar.gg ⚡'},
+  reminder: {s:'⏰ Reminder: Jadwal Tebar Akan Segera Mulai!', b:'Halo [nama]!\n\nIni reminder jadwal tebar yang akan segera dimulai!\n\nJangan sampai kehabisan slot ya! ⚡\n\n— JasTebar.gg'},
+  review: {s:'⭐ Bagaimana Pengalaman Kamu di JasTebar.gg?', b:'Halo [nama]!\n\nTerima kasih sudah order di JasTebar.gg! 🙏\n\nBantuan review kamu sangat berarti kami!\nDapat diskon 10% untuk order berikutnya!\n\n— JasTebar.gg ⚡'},
+};
+function applyTpl() {
+  const t = tpls[document.getElementById('em-tpl').value]; if (!t) return;
+  document.getElementById('em-subj').value = t.s;
+  document.getElementById('em-body').value = t.b;
+  preview();
+}
+function preview() {
+  const nama = document.getElementById('em-nama').value||'Pelanggan';
+  const subj = document.getElementById('em-subj').value||'(Tanpa Subjek)';
+  const body = (document.getElementById('em-body').value||'').replace(/\[nama\]/gi, nama);
+  const akun = document.getElementById('em-akun').value;
+  let html = `<div style="margin-bottom:8px"><strong style="color:var(--gold)">Kepada:</strong> ${nama}</div>`;
+  html += `<div style="margin-bottom:10px"><strong style="color:var(--gold)">Subjek:</strong> ${subj}</div>`;
+  html += `<hr style="border:none;border-top:1px solid var(--border);margin:10px 0">`;
+  html += `<div style="white-space:pre-wrap">${body}</div>`;
+  if (akun) html += `<div style="margin-top:12px;background:rgba(0,0,0,.3);padding:10px;border-radius:7px;font-family:monospace;font-size:12px;white-space:pre-wrap;color:var(--teal)">${akun}</div>`;
+  document.getElementById('preview-box').innerHTML = html;
+}
+function kirim() {
+  const tipe = document.getElementById('em-tipe').value;
+  const subj = document.getElementById('em-subj').value;
+  const body = document.getElementById('em-body').value;
+  if (!subj||!body) { showToast('Subjek & isi wajib!','err'); return; }
+  const akun = document.getElementById('em-akun').value;
+  const nama = document.getElementById('em-nama').value;
+  const reply = document.getElementById('em-reply').value;
+  if (tipe === 'bulk') {
+    if (!confirm(`Blast ke ${pelData.length} pelanggan?`)) return;
+    pelData.forEach((p,i) => setTimeout(() => sendEmail({to_email:p.email,to_name:p.nama,subject:subj,message:body.replace(/\[nama\]/gi,p.nama),account_detail:akun,reply_to:reply},i===0),i*1500));
+    showToast(`📢 Blast ke ${pelData.length} pelanggan...`,'info');
+    return;
+  }
+  let toEmail = tipe==='single' ? document.getElementById('em-pel').value : document.getElementById('em-addr').value.trim();
+  if (!toEmail) { showToast('Pilih/isi email tujuan!','err'); return; }
+  sendEmail({to_email:toEmail,to_name:nama||toEmail.split('@')[0],subject:subj,message:body.replace(/\[nama\]/gi,nama||''),account_detail:akun,reply_to:reply});
+}
+function resetForm() {
+  ['em-subj','em-body','em-akun','em-nama','em-reply','em-addr'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+  document.getElementById('preview-box').innerHTML = '<em style="color:var(--muted)">Form dikosongkan</em>';
+}
+function clearHist() { emailHistory=[]; save.emailhist(); renderHist(); showToast('Riwayat dihapus','warn'); }
+function renderHist() {
+  document.getElementById('tbody-hist').innerHTML = emailHistory.map(h => `
+    <tr>
+      <td style="font-size:12px">${h.email}</td>
+      <td style="font-size:12px;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h.subj||'-'}</td>
+      <td style="font-size:11px;color:var(--muted)">${h.time}</td>
+      <td>${h.ok?'<span class="badge b-success">✅</span>':'<span class="badge b-danger">❌</span>'}</td>
+    </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">Belum ada riwayat</td></tr>';
+}
+// Override addEmailHist to re-render
+const _origAdd = addEmailHist;
+function addEmailHist(e,s,o) { _origAdd(e,s,o); renderHist(); }
+renderHist();
+</script>
+</body>
+</html>
